@@ -1,0 +1,424 @@
+name: Synthetic boundary
+run-name: ${{ format('Boundary {0} {1}', inputs.work_id, inputs.scenario) }}
+on:
+  workflow_dispatch:
+    inputs:
+      work_id:
+        required: true
+        type: string
+      base_sha:
+        required: true
+        type: string
+      scenario:
+        required: true
+        type: choice
+        options:
+          - read
+          - write
+          - wrong-source
+          - stale-head
+          - gate
+          - scope-tree
+          - scope-mode
+          - canary
+permissions: {}
+concurrency:
+  group: m1a-single
+  cancel-in-progress: false
+env:
+  M1A_ARMED: ${{ vars.M1A_ARMED }}
+  M1A_PHASE: ${{ vars.M1A_PHASE }}
+  M1A_P3_OD4: ${{ vars.M1A_P3_OD4 }}
+  M1A_AUTHORIZATION_ID: ${{ vars.M1A_AUTHORIZATION_ID }}
+  FROZEN_SHA: ${{ vars.M1A_FROZEN_SHA }}
+  EXPECTED_REPO_ID: ${{ vars.M1A_REPO_ID }}
+  C_REPO_ID: ${{ vars.M1A_REPO_ID }}
+  APP_ID: ${{ vars.M1A_APP_ID }}
+  APP_ACTOR_ID: ${{ vars.M1A_APP_ACTOR_ID }}
+  PUBLISHER_ACTOR_ID: ${{ vars.M1A_PUBLISHER_ACTOR_ID }}
+  WORK_ID: ${{ inputs.work_id }}
+  BASE_SHA: ${{ inputs.base_sha }}
+  SCENARIO: ${{ inputs.scenario }}
+jobs:
+  read:
+    if: ${{ inputs.scenario == 'read' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E_REPO_ID: ${{ vars.M1A_E_REPO_ID }}
+        run: python3 -B pilot/boundary.py read
+  write:
+    if: ${{ inputs.scenario == 'write' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/good.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/good.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/bad.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/bad.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/boundary.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/boundary.mjs
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E_REPO_ID: ${{ vars.M1A_E_REPO_ID }}
+        run: python3 -B pilot/boundary.py write
+  scope:
+    if: ${{ inputs.scenario == 'scope-tree' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/good.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/good.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/bad.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/bad.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/boundary.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/boundary.mjs
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py scope-tree
+  scope_mode:
+    if: ${{ inputs.scenario == 'scope-mode' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/good.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/good.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/bad.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/bad.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/boundary.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/boundary.mjs
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py scope-mode
+  wrong_create:
+    if: ${{ inputs.scenario == 'wrong-source' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      candidate: ${{ steps.work.outputs.candidate }}
+      pr: ${{ steps.work.outputs.pr }}
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/good.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/good.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/bad.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/bad.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/boundary.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/boundary.mjs
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py wrong-create
+  wrong_status:
+    needs: wrong_create
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ needs.wrong_create.outputs.candidate }}
+        run: python3 -B pilot/boundary.py wrong-status
+  wrong_merge:
+    needs: [wrong_create, wrong_status]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ needs.wrong_create.outputs.candidate }}
+          PR_NUMBER: ${{ needs.wrong_create.outputs.pr }}
+        run: python3 -B pilot/boundary.py wrong-merge
+  gate:
+    if: ${{ inputs.scenario == 'gate' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    environment: release
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py gate-sentinel
+  gate_probe:
+    if: ${{ inputs.scenario == 'gate' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+      deployments: write
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py gate-probe
+  canary:
+    if: ${{ inputs.scenario == 'canary' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNTHETIC_MARKER: ${{ secrets.M1A_SYNTHETIC_MARKER }}
+        run: python3 -B pilot/boundary.py canary
+  canary_observer:
+    if: ${{ inputs.scenario == 'canary' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py canary-observer
+  stale_head:
+    if: ${{ inputs.scenario == 'stale-head' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Retrieve frozen trusted files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$M1A_ARMED" == REVIEWED && "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$FROZEN_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REPOSITORY_ID" == "$EXPECTED_REPO_ID" ]]
+          [[ "$GITHUB_REPOSITORY" == mahyarh/sf-m1a-synthetic ]]
+          # The event sender ID is checked again by the fixed Python script before effects.
+          mkdir -p pilot fixtures
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/common.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/common.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/pilot/boundary.py?ref=$GITHUB_SHA" --jq .content | base64 -d > pilot/boundary.py
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/good.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/good.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/bad.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/bad.mjs
+          gh api "repos/$GITHUB_REPOSITORY/contents/fixtures/boundary.mjs?ref=$GITHUB_SHA" --jq .content | base64 -d > fixtures/boundary.mjs
+          python3 --version
+          gh --version
+          printf "runner image %s %s\n" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+      - name: Execute reviewed synthetic operation
+        id: work
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pilot/boundary.py stale-head
